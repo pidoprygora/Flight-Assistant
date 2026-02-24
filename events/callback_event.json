@@ -1,0 +1,30 @@
+{
+  "version": "2.0",
+  "routeKey": "POST /webhook",
+  "rawPath": "/webhook",
+  "rawQueryString": "",
+  "headers": {
+    "content-type": "application/json",
+    "x-telegram-bot-api-secret-token": "your-webhook-secret-here"
+  },
+  "requestContext": {
+    "accountId": "123456789012",
+    "apiId": "api-id",
+    "domainName": "api-id.execute-api.eu-central-1.amazonaws.com",
+    "domainPrefix": "api-id",
+    "http": {
+      "method": "POST",
+      "path": "/webhook",
+      "protocol": "HTTP/1.1",
+      "sourceIp": "149.154.167.220",
+      "userAgent": "TelegramBot"
+    },
+    "requestId": "request-id",
+    "routeKey": "POST /webhook",
+    "stage": "dev",
+    "time": "22/Feb/2026:10:00:00 +0000",
+    "timeEpoch": 1771840800000
+  },
+  "body": "{\"update_id\":123456790,\"callback_query\":{\"id\":\"callback-query-id-123\",\"from\":{\"id\":12345678,\"is_bot\":false,\"first_name\":\"John\",\"username\":\"johndoe\",\"language_code\":\"en\"},\"message\":{\"message_id\":101,\"from\":{\"id\":987654321,\"is_bot\":true,\"first_name\":\"FlightAssistant\",\"username\":\"flight_assistant_bot\"},\"chat\":{\"id\":12345678,\"first_name\":\"John\",\"username\":\"johndoe\",\"type\":\"private\"},\"date\":1771840800,\"text\":\"Flight results...\"},\"chat_instance\":\"chat-instance-123\",\"data\":\"p:n|s:abc123def456\"}}",
+  "isBase64Encoded": false
+}

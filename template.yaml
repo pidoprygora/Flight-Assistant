@@ -1,0 +1,130 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: Flight Assistant Telegram Bot - Serverless Application
+
+Globals:
+  Function:
+    Timeout: 45
+    Runtime: python3.13
+    MemorySize: 256
+    Environment:
+      Variables:
+        LOG_LEVEL: INFO
+        SSM_PARAM_TELEGRAM_TOKEN: /telegram_tocken
+        SSM_PARAM_LLM_API_KEY: /llm-api-key
+        SSM_PARAM_AMADEUS_CLIENT_ID: /amadeus-client-id
+        SSM_PARAM_AMADEUS_CLIENT_SECRET: /amadeus-client-secret
+        SSM_PARAM_WEBHOOK_SECRET: /webhook-secret
+        CACHE_TABLE_NAME: !Ref FlightSearchCacheTable
+        PAGINATION_TABLE_NAME: !Ref TelegramPaginationStateTable
+
+Parameters:
+  Environment:
+    Type: String
+    Default: dev
+    AllowedValues:
+      - dev
+      - staging
+      - prod
+
+Resources:
+  FlightAssistantApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      StageName: !Ref Environment
+      CorsConfiguration:
+        AllowOrigins:
+          - "*"
+        AllowMethods:
+          - POST
+        AllowHeaders:
+          - Content-Type
+          - X-Telegram-Bot-Api-Secret-Token
+
+  FlightAssistantFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub flight-assistant-bot-${Environment}
+      CodeUri: src/
+      Handler: app.lambda_handler
+      Description: Telegram bot webhook handler for flight search
+      Events:
+        TelegramWebhook:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref FlightAssistantApi
+            Path: /webhook
+            Method: POST
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref FlightSearchCacheTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref TelegramPaginationStateTable
+        - SSMParameterReadPolicy:
+            ParameterName: flight-assistant/*
+        - SSMParameterReadPolicy:
+            ParameterName: telegram_tocken
+        - SSMParameterReadPolicy:
+            ParameterName: webhook-secret
+        - SSMParameterReadPolicy:
+            ParameterName: llm-api-key
+        - SSMParameterReadPolicy:
+            ParameterName: amadeus-client-id
+        - SSMParameterReadPolicy:
+            ParameterName: amadeus-client-secret
+      Environment:
+        Variables:
+          POWERTOOLS_SERVICE_NAME: flight-assistant
+
+  FlightSearchCacheTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub FlightSearchCache-${Environment}
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: search_id
+          AttributeType: S
+      KeySchema:
+        - AttributeName: search_id
+          KeyType: HASH
+      TimeToLiveSpecification:
+        AttributeName: ttl
+        Enabled: true
+      Tags:
+        - Key: Application
+          Value: flight-assistant
+
+  TelegramPaginationStateTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub TelegramPaginationState-${Environment}
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: session_id
+          AttributeType: S
+      KeySchema:
+        - AttributeName: session_id
+          KeyType: HASH
+      TimeToLiveSpecification:
+        AttributeName: ttl
+        Enabled: true
+      Tags:
+        - Key: Application
+          Value: flight-assistant
+
+Outputs:
+  WebhookUrl:
+    Description: Telegram Webhook URL
+    Value: !Sub "https://${FlightAssistantApi}.execute-api.${AWS::Region}.amazonaws.com/${Environment}/webhook"
+  
+  FlightAssistantFunctionArn:
+    Description: Lambda Function ARN
+    Value: !GetAtt FlightAssistantFunction.Arn
+
+  FlightSearchCacheTableName:
+    Description: DynamoDB Cache Table Name
+    Value: !Ref FlightSearchCacheTable
+
+  TelegramPaginationStateTableName:
+    Description: DynamoDB Pagination State Table Name
+    Value: !Ref TelegramPaginationStateTable
